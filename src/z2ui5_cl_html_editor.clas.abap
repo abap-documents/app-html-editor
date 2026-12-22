@@ -60,7 +60,7 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
         IF mv_type <> `Error`.
           IF event = `HTML`.
             download( content = z2ui5_cl_utk_util_context=>conv_get_xstring_by_string( mv_html )
-                      mime = `text/html` filename = `message.html` ).
+                      mime = `text/plain` filename = `message.html.txt` ).
           ENDIF.
         ENDIF.
       CATCH cx_root INTO DATA(error).
@@ -136,7 +136,6 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
     ENDIF.
     mv_revision = |{ lines( history ) + 1 }|.
     INSERT VALUE #( id = mv_revision name = mv_name language = mv_language source = mv_source ) INTO TABLE history.
-    mv_status = mv_status && ` / Fields ` && concat_lines_of( table = text->placeholders( ) sep = `, ` ).
     mt_versions = history.
   ENDMETHOD.
 

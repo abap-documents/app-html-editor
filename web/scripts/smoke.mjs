@@ -30,7 +30,7 @@ try {
     console.log(url, filename, content.length, "bytes");
   }
   await checkExport("TXT", "template.txt", "&ORDER&");
-  await checkExport("HTML source", "message.html", "<");
+  await checkExport("HTML source", "message.html.txt", "<");
   assert.deepEqual(failures, []);
 } catch (error) {
   console.error(await page?.locator("body").innerText({timeout: 3000}).catch(() => ""));
