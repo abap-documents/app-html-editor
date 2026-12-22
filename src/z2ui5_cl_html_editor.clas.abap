@@ -14,6 +14,10 @@ CLASS z2ui5_cl_html_editor DEFINITION PUBLIC FINAL CREATE PUBLIC.
     DATA mv_source TYPE string.
     DATA mv_values TYPE string.
     DATA mv_html TYPE string.
+    DATA mv_ocean TYPE abap_bool.
+    DATA mv_link TYPE string.
+    DATA mv_action TYPE string.
+    DATA mv_logo TYPE string.
     DATA mv_plain TYPE string.
     DATA mv_revision TYPE string.
     DATA mt_versions TYPE STANDARD TABLE OF ty_revision WITH EMPTY KEY.
@@ -73,6 +77,8 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD example.
+    CLEAR: mv_ocean, mv_link, mv_logo.
+    mv_action = `Open order`.
     mv_name = `Dispatch notice`.
     mv_language = `EN`.
     mv_source = |# Order &ORDER&\nDear &CUSTOMER&,\nYour order is ready for collection.\n- Bring your order number.\n- Meet us at &LOCATION&.|.
@@ -82,7 +88,14 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
 
   METHOD refresh.
     DATA(text) = build( ).
-    mv_html = zabapdoc_cl_adoc_html=>report( title = mv_name rows = VALUE #( ( label = `Language` value = mv_language ) ) ) && text->to_html( ).
+    DATA(theme) = COND string( WHEN mv_ocean = abap_true THEN `ocean` ELSE `wine` ).
+    DATA(header) = zabapdoc_cl_adoc_html=>create( theme ).
+    header->image( alt = `Logo` cid = mv_logo )->heading( mv_name ).
+    DATA(footer) = zabapdoc_cl_adoc_html=>create( theme ).
+    IF mv_link IS NOT INITIAL.
+      footer->button( text = mv_action href = mv_link ).
+    ENDIF.
+    mv_html = header->render( ) && text->to_html( ) && footer->render( ).
     mv_plain = text->to_text( ).
     mv_status = |{ mv_name } / { mv_language } / { lines( text->template( ) ) } paragraphs|.
     mv_status = mv_status && ` / Fields ` && concat_lines_of( table = text->placeholders( ) sep = `, ` ).
@@ -259,6 +272,10 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
         )->a( n = `change` v = client->_event( `PREVIEW` )
         )->a( n = `width` v = `100%`
         )->a( n = `rows` v = `5` ).
+    left->tag( `CheckBox` )->a( n = `text` v = `Ocean theme` )->a( n = `selected` v = client->_bind( mv_ocean ) ).
+    left->tag( `Input` )->a( n = `value` v = client->_bind( mv_logo ) )->a( n = `placeholder` v = `Optional logo content ID` ).
+    left->tag( `Input` )->a( n = `value` v = client->_bind( mv_action ) )->a( n = `placeholder` v = `Button caption` ).
+    left->tag( `Input` )->a( n = `value` v = client->_bind( mv_link ) )->a( n = `placeholder` v = `Approved HTTPS destination` ).
     right->tag( `FormattedText`
         )->a( n = `htmlText` v = client->_bind( mv_html )
         )->a( n = `class` v = `sapUiSmallMarginBottom` ).

@@ -13,10 +13,10 @@
   },
   "abap-html": {
     "url": "https://github.com/abap-documents/abap-html",
-    "commit": "f4c97b0579137a8d8363ec6bec93580a8a43a1ac"
+    "commit": "2e10187999674c974e8904814159e3a6d1c6a146"
   },
   "abap-textblocks": {
     "url": "https://github.com/abap-documents/abap-textblocks",
-    "commit": "2761d0b0ab8e49bcc45fd55dd76a3106acf3e622"
+    "commit": "62d99514c47fa28e5496b92fef76688f8eb5f4b4"
   }
 }
