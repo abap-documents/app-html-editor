@@ -16,13 +16,13 @@ CLASS z2ui5_cl_html_editor DEFINITION PUBLIC FINAL CREATE PUBLIC.
     DATA mv_html TYPE string.
     DATA mv_plain TYPE string.
     DATA mv_revision TYPE string.
-    DATA mt_versions TYPE STANDARD TABLE OF ty_revision WITH EMPTY KEY.
+    DATA mt_versions TYPE STANDARD TABLE OF ty_revision WITH DEFAULT KEY.
     DATA mv_upload TYPE string.
     DATA mv_filename TYPE string.
 
   PROTECTED SECTION.
     DATA client TYPE REF TO z2ui5_if_client.
-    DATA history TYPE STANDARD TABLE OF ty_revision WITH EMPTY KEY.
+    DATA history TYPE STANDARD TABLE OF ty_revision WITH DEFAULT KEY.
     METHODS example.
     METHODS refresh.
     METHODS view_display.
@@ -35,9 +35,10 @@ ENDCLASS.
 CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   METHOD z2ui5_if_app~main.
     me->client = client.
-    DATA(event) = client->get_event( ).
+    DATA event TYPE string.
+    event = client->get_event( ).
     TRY.
-        IF client->check_on_init( ) OR event = `EXAMPLE`.
+        IF client->check_on_init( ) IS NOT INITIAL OR event = `EXAMPLE`.
           example( ).
         ENDIF.
         IF event = `UPLOAD`.
@@ -63,7 +64,8 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
                       mime = `text/plain` filename = `message.html.txt` ).
           ENDIF.
         ENDIF.
-      CATCH cx_root INTO DATA(error).
+        DATA error TYPE REF TO cx_root.
+      CATCH cx_root INTO error.
         mv_type = `Error`.
         mv_status = error->get_text( ).
         CLEAR: mv_plain, mv_html.
@@ -81,8 +83,15 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD refresh.
-    DATA(text) = build( ).
-    mv_html = zabapdoc_cl_adoc_html=>report( title = mv_name rows = VALUE #( ( label = `Language` value = mv_language ) ) ) && text->to_html( ).
+    DATA text TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    text = build( ).
+    DATA temp1 TYPE zabapdoc_cl_adoc_html=>ty_t_rows.
+    CLEAR temp1.
+    DATA temp2 LIKE LINE OF temp1.
+    temp2-label = `Language`.
+    temp2-value = mv_language.
+    INSERT temp2 INTO TABLE temp1.
+    mv_html = zabapdoc_cl_adoc_html=>report( title = mv_name rows = temp1 ) && text->to_html( ).
     mv_plain = text->to_text( ).
     mv_status = |{ mv_name } / { mv_language } / { lines( text->template( ) ) } paragraphs|.
     mv_status = mv_status && ` / Fields ` && concat_lines_of( table = text->placeholders( ) sep = `, ` ).
@@ -90,9 +99,14 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD download.
-    DATA(uri) = |data:{ mime };base64,{ z2ui5_cl_utk_util_context=>conv_encode_x_base64( content ) }|.
+    DATA uri TYPE string.
+    uri = |data:{ mime };base64,{ z2ui5_cl_utk_util_context=>conv_encode_x_base64( content ) }|.
+    DATA temp3 TYPE string_table.
+    CLEAR temp3.
+    INSERT uri INTO TABLE temp3.
+    INSERT filename INTO TABLE temp3.
     client->follow_up_action( val = z2ui5_if_client=>cs_event-download_b64_file
-                              t_arg = VALUE string_table( ( uri ) ( filename ) ) ).
+                              t_arg = temp3 ).
   ENDMETHOD.
 
   METHOD build.
@@ -102,9 +116,11 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
     ENDIF.
     result = zabapdoc_cl_adoc_textblocks=>create( ).
     SPLIT mv_source AT |\n| INTO TABLE rows.
-    LOOP AT rows INTO DATA(row).
+    DATA row LIKE LINE OF rows.
+    LOOP AT rows INTO row.
       row = replace( val = row sub = |\r| with = `` occ = 0 ).
-      DATA(style) = `P`.
+      DATA style TYPE string.
+      style = `P`.
       IF strlen( row ) >= 2.
         CASE row(2).
           WHEN `# `. style = `H1`.
@@ -120,8 +136,10 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
       result->add( text = row style = style ).
     ENDLOOP.
     SPLIT mv_values AT |\n| INTO TABLE rows.
-    LOOP AT rows INTO DATA(pair) WHERE table_line IS NOT INITIAL.
-      DATA(pos) = find( val = pair sub = `=` ).
+    DATA pair LIKE LINE OF rows.
+    LOOP AT rows INTO pair WHERE table_line IS NOT INITIAL.
+      DATA pos TYPE i.
+      pos = find( val = pair sub = `=` ).
       IF pos < 1.
         RAISE EXCEPTION TYPE z2ui5_cx_utk_util_error EXPORTING val = `Enter one NAME=value per line.`.
       ENDIF.
@@ -135,12 +153,19 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
       RAISE EXCEPTION TYPE z2ui5_cx_utk_util_error EXPORTING val = `Enter a name, language and template. Limit: 50 versions per session.`.
     ENDIF.
     mv_revision = |{ lines( history ) + 1 }|.
-    INSERT VALUE #( id = mv_revision name = mv_name language = mv_language source = mv_source ) INTO TABLE history.
+    DATA temp5 TYPE z2ui5_cl_html_editor=>ty_revision.
+    CLEAR temp5.
+    temp5-id = mv_revision.
+    temp5-name = mv_name.
+    temp5-language = mv_language.
+    temp5-source = mv_source.
+    INSERT temp5 INTO TABLE history.
     mt_versions = history.
   ENDMETHOD.
 
   METHOD restore.
-    READ TABLE history INTO DATA(entry) WITH KEY id = mv_revision.
+    DATA entry TYPE z2ui5_cl_html_editor=>ty_revision.
+    READ TABLE history INTO entry WITH KEY id = mv_revision.
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE z2ui5_cx_utk_util_error EXPORTING val = `Enter an existing version number.`.
     ENDIF.
