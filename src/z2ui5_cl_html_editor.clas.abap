@@ -245,6 +245,7 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
         )->a( n = `class` v = `sapUiSmallMarginTop` ).
     left->tag( `TextArea`
         )->a( n = `value` v = client->_bind( mv_source )
+        )->a( n = `change` v = client->_event( `PREVIEW` )
         )->a( n = `width` v = `100%`
         )->a( n = `rows` v = `10` ).
     left->tag( `Text`
@@ -255,6 +256,7 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
         )->a( n = `class` v = `sapUiSmallMarginTop` ).
     left->tag( `TextArea`
         )->a( n = `value` v = client->_bind( mv_values )
+        )->a( n = `change` v = client->_event( `PREVIEW` )
         )->a( n = `width` v = `100%`
         )->a( n = `rows` v = `5` ).
     right->tag( `FormattedText`

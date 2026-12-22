@@ -2,7 +2,7 @@
 
 [Open HTML Editor](https://abap-documents.github.io/app-html-editor/)
 
-Create report fragments and email bodies with escaped values. Import a Studio TXT file, supply NAME=value lines, choose Preview and download HTML. Save and restore versions during the session. Use sample data on Pages.
+Create report fragments and email bodies with escaped values. Import a Studio TXT file, supply NAME=value lines, leave the text field or choose Preview, then download the HTML fragment as `message.html.txt`. Save and restore versions during the session. Use sample data on Pages.
 
 ## Install with abapGit
 
@@ -20,3 +20,7 @@ Run `npm ci && npm test` at the root. In `web` run `npm ci && npm run build`, `n
 [Studio](https://abap-documents.github.io/app-document-studio/) · [Guides](https://abap-documents.github.io/docs/) · [Templates](https://github.com/abap-documents/templates)
 
 The shared workflows check Standard ABAP 7.50 syntax, transpiled unit tests and Chromium. SAP runtime compatibility and physical output remain unverified.
+
+### ABAP versions
+
+The compatibility workflow checks Cloud syntax and rewrites a copy for Standard ABAP 7.02. Run `npm ci && npm run prepare:deps && node scripts/compat.mjs` locally. Use the generated `702` branch with the corresponding [dependency revisions](.github/702.json) on older systems. Syntax checks do not verify SAP activation, UI5 runtime or platform-specific APIs.
