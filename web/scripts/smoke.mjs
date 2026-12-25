@@ -1,50 +1,35 @@
 import {chromium} from "playwright";
-import {serve} from "@abap-documents/tools/tools/app/serve.mjs";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
+import fs from "node:fs";
+import http from "node:http";
 
-const server = process.env.DEMO_URL ? null : await serve(0);
-const url = process.env.DEMO_URL || "http://127.0.0.1:" + server.address().port + "/app-html-editor/";
-let browser, page;
+// The page as GitHub Pages serves it, and a stand-in for the editor it leads to.
+const server = http.createServer((req, res) => {
+  const {pathname} = new URL(req.url, "http://localhost");
+  res.setHeader("content-type", "text/html; charset=utf-8");
+  if (pathname === "/app-html-editor/") return res.end(fs.readFileSync("build/index.html"));
+  if (pathname === "/app-textblock-editor/") return res.end("<title>Text Block Editor</title>");
+  res.statusCode = 404;
+  res.end();
+}).listen(0);
+await new Promise(resolve => server.once("listening", resolve));
+const origin = "http://127.0.0.1:" + server.address().port;
+let browser;
 try {
   browser = await chromium.launch();
-  page = await browser.newPage({viewport: {width: 1600, height: 1000}});
-  const failures = [];
-  page.on("pageerror", error => failures.push(error.message));
-  page.on("console", msg => {
-    if (msg.type() === "error") console.error(msg.text().slice(0, 400));
-  });
-  page.on("request", req => {
-    if (req.method() === "POST") failures.push("Unexpected network POST " + req.url());
-  });
-  const click = name => page.getByRole("button", {name, exact: true}).first().click();
-  const visible = text => page.getByText(text, {exact: false}).first().waitFor({timeout: 90000});
-  await page.goto(url, {waitUntil: "domcontentloaded"});
-  await visible("Dispatch notice / EN / 5 paragraphs");
-
-  async function checkExport(button, filename, signature) {
-    const [file] = await Promise.all([page.waitForEvent("download"), click(button)]);
-    assert.equal(file.suggestedFilename(), filename);
-    const content = await fs.readFile(await file.path());
-    assert.ok(content.includes(signature), "Unexpected export content");
-    console.log(url, filename, content.length, "bytes");
-  }
-  await checkExport("TXT", "template.txt", "&ORDER&");
-  await checkExport("HTML source", "message.html.txt", "<");
-  await page.evaluate(app => sessionStorage.setItem("adoc.transfer." + app, JSON.stringify({
-    project: {name: "Smoke"}, title: "Smoke", buyer: "Example", number: "42", rows: "Pump;2;", source: "Hello", until: Date.now()+60000
-  })), "z2ui5_cl_html_editor");
-  await page.goto(url, {waitUntil: "domcontentloaded"});
-  await page.getByText("Return snapshot to Studio", {exact:true}).waitFor({timeout:90000});
-  await page.getByText('Tools · Alt+M',{exact:true}).waitFor();
-  await page.keyboard.press('Alt+m');
-  await page.locator('details[open] nav a[href="/app-branding-editor/"]').waitFor();
-  await page.keyboard.press('Alt+m');
-  assert.deepEqual(failures, []);
-} catch (error) {
-  console.error(await page?.locator("body").innerText({timeout: 3000}).catch(() => ""));
-  throw error;
+  const page = await browser.newPage();
+  const started = Date.now();
+  await page.goto(origin + "/app-html-editor/", {waitUntil: "domcontentloaded"});
+  // the notice can be read and its link leads where the redirect does
+  assert.match(await page.locator("p").innerText(), /now part of the Text Block Editor/);
+  assert.equal(await page.locator("p a").getAttribute("href"), "/app-textblock-editor/?frame=1");
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://abap-documents.github.io/app-textblock-editor/?frame=1");
+  await page.waitForURL(origin + "/app-textblock-editor/?frame=1", {timeout: 15000});
+  const waited = Date.now() - started;
+  assert.ok(waited >= 1500, "The notice stays long enough to be read: " + waited + " ms");
+  assert.equal(await page.title(), "Text Block Editor");
+  console.log("redirected after", waited, "ms to", page.url());
 } finally {
   await browser?.close();
-  server?.close();
+  server.close();
 }

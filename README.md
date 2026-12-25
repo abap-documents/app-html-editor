@@ -1,6 +1,8 @@
 # HTML Editor
 
-[Open HTML Editor](https://abap-documents.github.io/app-html-editor/)
+> **Moved.** The HTML Editor is part of [app-textblock-editor](https://github.com/abap-documents/app-textblock-editor) from its 0.6.0, as the **Email frame** of the Text Block Editor: the page is served at <https://abap-documents.github.io/app-textblock-editor/?frame=1>, and on your system it is `?app_start=z2ui5_cl_text_editor&frame=1`. The frame produces the HTML `z2ui5_cl_html_editor` produced, and the editor there also writes PDF and Word. This repository stays for the tag v0.5.0 and redirects its page. Remove this package before installing app-textblock-editor 0.6.0.
+
+[Open the editor](https://abap-documents.github.io/app-textblock-editor/?frame=1)
 
 Create report fragments and email bodies with escaped values. Import a Studio TXT file, supply NAME=value lines, leave the text field or choose Preview, then download the HTML fragment as `message.html.txt`. Save and restore versions during the session. Use sample data on Pages.
 
@@ -13,9 +15,9 @@ Install these dependencies first, then this repository and start `Z2UI5_CL_HTML_
 - [abap-html](https://github.com/abap-documents/abap-html/tree/663a327b21f555124bf38478764d2662568485fa)
 - [abap-textblocks](https://github.com/abap-documents/abap-textblocks/tree/b21214f7f1883cb5d566e731c11920d4d45cf47f)
 
-Run `npm ci && npm test` at the root. In `web` run `npm ci && npm run build`, `npx playwright install chromium` and `npm test`.
+Run `npm ci && npm test` at the root. `web` holds the notice that redirects: `npm ci && npm run build`, `npx playwright install chromium` and `npm test` there check that it leads to the editor.
 
-The build scripts, the webpack configuration and the browser entry of the page come from [`@abap-documents/tools`](https://github.com/abap-documents/.github/tree/main/tools/app), which both `package.json` files name by commit.
+The scripts of the root come from [`@abap-documents/tools`](https://github.com/abap-documents/.github/tree/main/tools/app), which `package.json` names by commit.
 
 ## Document tools
 
@@ -27,7 +29,7 @@ The shared workflows check Standard ABAP 7.50 syntax, transpiled unit tests and 
 
 The compatibility workflow checks Cloud syntax and rewrites a copy for Standard ABAP 7.02. Run `npm ci && npm run prepare:deps && npx adoc-app-compat` locally. Use the generated `702` branch with the corresponding [dependency revisions](.github/702.json) on older systems. Syntax checks do not verify SAP activation, UI5 runtime or platform-specific APIs.
 
-Open this editor from a [Studio project](https://abap-documents.github.io/app-document-studio/projects.html) on the same origin. The editor consumes the transfer once in the same tab. Use synthetic data only. Return to Studio to change the source project.
+A [Studio project](https://abap-documents.github.io/app-document-studio/projects.html) opens the editor at its new address.
 
 ## 0.3.0
 
