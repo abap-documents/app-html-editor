@@ -2,7 +2,7 @@
 
 ## Moved
 
-The editor is the email frame of the Text Block Editor in app-textblock-editor from its 0.6.0. The page here redirects to it after two seconds. `z2ui5_cl_html_editor` stays in this repository for the tag v0.5.0 and gets no further changes.
+The editor is the email frame of the Text Block Editor in app-textblock-editor from its 0.6.0. The page here redirects to it after two seconds. `z2ui5_cl_html_editor` stays in this repository for the tag v0.5.0 and gets no further changes in what it does. abaplint 2.120.154 checks it with every rule that fits, and unit tests cover the refused inputs.
 
 ## 0.5.0
 
