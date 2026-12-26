@@ -20,13 +20,13 @@ CLASS z2ui5_cl_html_editor DEFINITION PUBLIC FINAL CREATE PUBLIC.
     DATA mv_logo TYPE string.
     DATA mv_plain TYPE string.
     DATA mv_revision TYPE string.
-    DATA mt_versions TYPE STANDARD TABLE OF ty_revision WITH EMPTY KEY.
+    DATA mt_versions TYPE STANDARD TABLE OF ty_revision WITH DEFAULT KEY.
     DATA mv_upload TYPE string.
     DATA mv_filename TYPE string.
 
   PROTECTED SECTION.
     DATA client TYPE REF TO z2ui5_if_client.
-    DATA history TYPE STANDARD TABLE OF ty_revision WITH EMPTY KEY.
+    DATA history TYPE STANDARD TABLE OF ty_revision WITH DEFAULT KEY.
     METHODS example.
     METHODS refresh.
     METHODS view_display.
@@ -42,10 +42,12 @@ ENDCLASS.
 
 CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   METHOD z2ui5_if_app~main.
+    DATA event TYPE string.
+    DATA error TYPE REF TO cx_root.
     me->client = client.
-    DATA(event) = client->get_event( ).
+    event = client->get_event( ).
     TRY.
-        IF client->check_on_init( ) OR event = `EXAMPLE`.
+        IF client->check_on_init( ) IS NOT INITIAL OR event = `EXAMPLE`.
           example( ).
         ENDIF.
         IF event = `UPLOAD`.
@@ -72,7 +74,7 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
           download( content = z2ui5_cl_utk_util_context=>conv_get_xstring_by_string( mv_html )
                     mime = `text/plain` filename = `message.html.txt` ).
         ENDIF.
-      CATCH cx_root INTO DATA(error).
+      CATCH cx_root INTO error.
         mv_type = `Error`.
         mv_status = error->get_text( ).
         CLEAR: mv_plain, mv_html.
@@ -92,37 +94,56 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD refresh.
-    DATA(text) = build( ).
-    DATA(theme) = COND string( WHEN mv_ocean = abap_true THEN `ocean` ELSE `wine` ).
-    DATA(header) = zabapdoc_cl_adoc_html=>create( theme ).
+    DATA text TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    DATA temp1 TYPE string.
+    DATA theme LIKE temp1.
+    DATA header TYPE REF TO zabapdoc_cl_adoc_html.
+    DATA footer TYPE REF TO zabapdoc_cl_adoc_html.
+    DATA fields TYPE string.
+    text = build( ).
+    IF mv_ocean = abap_true.
+      temp1 = `ocean`.
+    ELSE.
+      temp1 = `wine`.
+    ENDIF.
+    theme = temp1.
+    header = zabapdoc_cl_adoc_html=>create( theme ).
     header->image( alt = `Logo` cid = mv_logo )->heading( mv_name ).
-    DATA(footer) = zabapdoc_cl_adoc_html=>create( theme ).
+    footer = zabapdoc_cl_adoc_html=>create( theme ).
     IF mv_link IS NOT INITIAL.
       footer->button( text = mv_action href = mv_link ).
     ENDIF.
     mv_html = header->render( ) && text->to_html( ) && footer->render( ).
     mv_plain = text->to_text( ).
-    DATA(fields) = concat_lines_of( table = text->placeholders( ) sep = `, ` ).
+    fields = concat_lines_of( table = text->placeholders( ) sep = `, ` ).
     mv_status = |{ mv_name } / { mv_language } / { lines( text->template( ) ) } paragraphs / Fields { fields }|.
     mt_versions = history.
   ENDMETHOD.
 
   METHOD download.
-    DATA(uri) = |data:{ mime };base64,{ z2ui5_cl_utk_util_context=>conv_encode_x_base64( content ) }|.
+    DATA uri TYPE string.
+    DATA temp2 TYPE string_table.
+    uri = |data:{ mime };base64,{ z2ui5_cl_utk_util_context=>conv_encode_x_base64( content ) }|.
+    INSERT uri INTO TABLE temp2.
+    INSERT filename INTO TABLE temp2.
     client->follow_up_action( val   = z2ui5_if_client=>cs_event-download_b64_file
-                              t_arg = VALUE string_table( ( uri ) ( filename ) ) ).
+                              t_arg = temp2 ).
   ENDMETHOD.
 
   METHOD build.
     DATA rows TYPE string_table.
+    DATA row LIKE LINE OF rows.
+    DATA style TYPE string.
+    DATA pair LIKE LINE OF rows.
+    DATA pos TYPE i.
     IF mv_source IS INITIAL OR mv_name IS INITIAL OR mv_language IS INITIAL OR strlen( mv_source ) > 50000.
       RAISE EXCEPTION TYPE z2ui5_cx_utk_util_error EXPORTING val = `Enter a name, language and 1 to 50000 characters of text.`.
     ENDIF.
     result = zabapdoc_cl_adoc_textblocks=>create( ).
     SPLIT mv_source AT |\n| INTO TABLE rows.
-    LOOP AT rows INTO DATA(row).
+    LOOP AT rows INTO row.
       row = replace( val = row sub = |\r| with = `` occ = 0 ).
-      DATA(style) = `P`.
+      style = `P`.
       IF strlen( row ) >= 2.
         CASE row(2).
           WHEN `# `.
@@ -143,8 +164,8 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
       result->add( text = row style = style ).
     ENDLOOP.
     SPLIT mv_values AT |\n| INTO TABLE rows.
-    LOOP AT rows INTO DATA(pair) WHERE table_line IS NOT INITIAL.
-      DATA(pos) = find( val = pair sub = `=` ).
+    LOOP AT rows INTO pair WHERE table_line IS NOT INITIAL.
+      pos = find( val = pair sub = `=` ).
       IF pos < 1.
         RAISE EXCEPTION TYPE z2ui5_cx_utk_util_error EXPORTING val = `Enter one NAME=value per line.`.
       ENDIF.
@@ -154,16 +175,22 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD save.
+    DATA temp4 TYPE ty_revision.
     IF lines( history ) >= 50 OR strlen( mv_source ) > 50000 OR mv_source IS INITIAL OR mv_name IS INITIAL OR mv_language IS INITIAL.
       RAISE EXCEPTION TYPE z2ui5_cx_utk_util_error EXPORTING val = `Enter a name, language and template. Limit: 50 versions per session.`.
     ENDIF.
     mv_revision = |{ lines( history ) + 1 }|.
-    INSERT VALUE #( id = mv_revision name = mv_name language = mv_language source = mv_source ) INTO TABLE history.
+    temp4-id = mv_revision.
+    temp4-name = mv_name.
+    temp4-language = mv_language.
+    temp4-source = mv_source.
+    INSERT temp4 INTO TABLE history.
     mt_versions = history.
   ENDMETHOD.
 
   METHOD restore.
-    READ TABLE history INTO DATA(entry) WITH KEY id = mv_revision.
+    DATA entry TYPE ty_revision.
+    READ TABLE history INTO entry WITH KEY id = mv_revision.
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE z2ui5_cx_utk_util_error EXPORTING val = `Enter an existing version number.`.
     ENDIF.
@@ -177,19 +204,29 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD view_display.
-    DATA(view) = z2ui5_cl_ui5_view_builder=>factory( )->ele( n = `View` ns = `mvc`
+    DATA view TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA page TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA node TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA bar TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA body TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA grid TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA left TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA right TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA list TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA cell TYPE REF TO z2ui5_cl_ui5_view_builder.
+    view = z2ui5_cl_ui5_view_builder=>factory( )->ele( n = `View` ns = `mvc`
         )->a( n = `xmlns` v = `sap.m`
         )->a( n = `xmlns:mvc` v = `sap.ui.core.mvc`
         )->a( n = `xmlns:l` v = `sap.ui.layout`
         )->a( n = `xmlns:z2ui5` v = `z2ui5.cc`
         )->a( n = `displayBlock` v = `true`
         )->a( n = `height` v = `100%` ).
-    DATA(page) = view->ele( `Page`
+    page = view->ele( `Page`
         )->a( n = `title` v = `HTML Editor`
         )->a( n = `showNavButton` b = client->check_app_prev_stack( )
         )->a( n = `navButtonPress` v = client->_event_nav_app_leave( ) ).
-    DATA(node) = page->ele( `subHeader` ).
-    DATA(bar) = node->ele( `OverflowToolbar` ).
+    node = page->ele( `subHeader` ).
+    bar = node->ele( `OverflowToolbar` ).
     bar->tag( `Button`
         )->a( n = `text` v = `Example`
         )->a( n = `press` v = client->_event( `EXAMPLE` )
@@ -222,21 +259,21 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
         )->a( n = `type` v = `Emphasized` ).
     bar->tag( `Link` )->a( n = `text` v = `Studio` )->a( n = `href` v = `https://abap-documents.github.io/app-document-studio/` )->a( n = `target` v = `_blank` ).
     bar->tag( `Link` )->a( n = `text` v = `Docs` )->a( n = `href` v = `https://abap-documents.github.io/docs/` )->a( n = `target` v = `_blank` ).
-    DATA(body) = page->ele( `VBox`
+    body = page->ele( `VBox`
         )->a( n = `class` v = `sapUiResponsiveContentPadding` ).
     body->tag( `MessageStrip`
         )->a( n = `text` v = client->_bind( mv_status )
         )->a( n = `type` v = client->_bind( mv_type )
         )->a( n = `showIcon` v = `true`
         )->a( n = `class` v = `sapUiSmallMarginBottom` ).
-    DATA(grid) = body->ele( n = `Grid` ns = `l`
+    grid = body->ele( n = `Grid` ns = `l`
         )->a( n = `defaultSpan` v = `XL6 L6 M12 S12`
         )->a( n = `hSpacing` v = `1`
         )->a( n = `vSpacing` v = `1`
         )->a( n = `containerQuery` v = `true` ).
-    DATA(left) = grid->ele( `Panel`
+    left = grid->ele( `Panel`
         )->a( n = `headerText` v = `Template` ).
-    DATA(right) = grid->ele( `Panel`
+    right = grid->ele( `Panel`
         )->a( n = `headerText` v = `Formatted preview` ).
     left->tag( `Label`
         )->a( n = `text` v = `Report or email title`
@@ -310,13 +347,13 @@ CLASS z2ui5_cl_html_editor IMPLEMENTATION.
     left->tag( `Button`
         )->a( n = `text` v = `Append to current text`
         )->a( n = `press` v = client->_event( `INSERT` ) ).
-    DATA(list) = left->ele( `Table`
+    list = left->ele( `Table`
         )->a( n = `items` v = client->_bind( mt_versions )
         )->a( n = `noDataText` v = `No entries`
         )->a( n = `growing` v = `true`
         )->a( n = `growingThreshold` v = `30` ).
     node = list->ele( `columns` ).
-    DATA(cell) = node->ele( `Column` ).
+    cell = node->ele( `Column` ).
     cell->tag( `Text`
         )->a( n = `text` v = `Version` ).
     cell = node->ele( `Column`

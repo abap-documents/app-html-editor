@@ -11,7 +11,8 @@ ENDCLASS.
 
 CLASS ltcl_app IMPLEMENTATION.
   METHOD example.
-    DATA(app) = NEW z2ui5_cl_html_editor( ).
+    DATA app TYPE REF TO z2ui5_cl_html_editor.
+    CREATE OBJECT app TYPE z2ui5_cl_html_editor.
     app->example( ).
     app->mv_type = `Success`.
     app->refresh( ).
@@ -28,7 +29,8 @@ CLASS ltcl_app IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD outputs.
-    DATA(app) = NEW z2ui5_cl_html_editor( ).
+    DATA app TYPE REF TO z2ui5_cl_html_editor.
+    CREATE OBJECT app TYPE z2ui5_cl_html_editor.
     app->example( ).
     app->mv_values = |ORDER=1\nCUSTOMER=A & B\nLOCATION=Here|.
     app->refresh( ).
@@ -36,13 +38,15 @@ CLASS ltcl_app IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD invalid_input.
-    DATA(app) = NEW z2ui5_cl_html_editor( ).
+    DATA app TYPE REF TO z2ui5_cl_html_editor.
+    DATA error TYPE REF TO z2ui5_cx_utk_util_error.
+    CREATE OBJECT app TYPE z2ui5_cl_html_editor.
     app->example( ).
     app->mv_values = `ORDER 4711`.
     TRY.
         app->refresh( ).
         cl_abap_unit_assert=>fail( `A value line without = is accepted` ).
-      CATCH z2ui5_cx_utk_util_error INTO DATA(error).
+      CATCH z2ui5_cx_utk_util_error INTO error.
         cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*NAME=value*` ).
     ENDTRY.
     app->example( ).
@@ -56,14 +60,16 @@ CLASS ltcl_app IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD unknown_version.
-    DATA(app) = NEW z2ui5_cl_html_editor( ).
+    DATA app TYPE REF TO z2ui5_cl_html_editor.
+    DATA error TYPE REF TO z2ui5_cx_utk_util_error.
+    CREATE OBJECT app TYPE z2ui5_cl_html_editor.
     app->example( ).
     app->save( ).
     app->mv_revision = `2`.
     TRY.
         app->restore( ).
         cl_abap_unit_assert=>fail( `A version that was never saved is restored` ).
-      CATCH z2ui5_cx_utk_util_error INTO DATA(error).
+      CATCH z2ui5_cx_utk_util_error INTO error.
         cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*version number*` ).
     ENDTRY.
   ENDMETHOD.
