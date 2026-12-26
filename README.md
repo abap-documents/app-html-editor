@@ -29,6 +29,14 @@ The shared workflows check Standard ABAP 7.50 syntax, transpiled unit tests and 
 
 The compatibility workflow checks Cloud syntax and rewrites a copy for Standard ABAP 7.02. Run `npm ci && npm run prepare:deps && npx adoc-app-compat` locally. Use the generated `702` branch with the corresponding [dependency revisions](.github/702.json) on older systems. Syntax checks do not verify SAP activation, UI5 runtime or platform-specific APIs.
 
+`abaplint.jsonc` names every rule. The compatibility script reads it as plain JSON, so the reasons for the rules set to `false` are here:
+
+- `object_naming`, `class_attribute_names`, `method_parameter_names`, `local_variable_names` and `no_prefixes` ask for other names than this source uses.
+- `no_public_attributes`: abap2UI5 binds public attributes only.
+- `line_break_multiple_parameters` and `keep_single_parameter_on_one_line` break the layout of the view chains.
+- `no_inline_in_optional_branches` contradicts `prefer_inline` for the loops of `build`.
+- `prefer_raise_exception_new` needs ABAP 7.52.
+
 A [Studio project](https://abap-documents.github.io/app-document-studio/projects.html) opens the editor at its new address.
 
 ## 0.3.0
